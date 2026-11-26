@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react'
 
 export const base = '/api/v1'
+const host = window as Window & {
+  ledgerdeskDesktop?: { companyId: number }
+  chrome?: { webview?: { postMessage: (message: string) => void } }
+}
+export const desktop = host.ledgerdeskDesktop
+export function rememberCompany(id: number) {
+  if (desktop) host.chrome?.webview?.postMessage('select-company:' + id)
+  else localStorage.setItem('ledgerdesk-company', String(id))
+}
 export const companyPath = (id: number, path = '') => `/companies/${id}${path}`
 export const iso = (date = new Date()) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
