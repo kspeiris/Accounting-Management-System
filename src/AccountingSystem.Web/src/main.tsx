@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Bell, BookOpen, Building2, ChevronDown, ChevronRight, CircleHelp, Database, FileBarChart, FileText, FolderOpen, Landmark, LayoutDashboard, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, ReceiptText, Search, Settings2, ShieldCheck, Wallet, X, type LucideIcon } from 'lucide-react'
-import { companyPath, today, useApi, type Company, type Year } from './api'
+import { companyPath, desktop, rememberCompany, today, useApi, type Company, type Year } from './api'
 import { Dashboard } from './Dashboard'
 import { Accounts, AuditLog, Contacts, Products, TaxCodes } from './Lists'
 import { DocumentRegister, JournalRegister, PaymentRegister } from './Registers'
@@ -68,7 +68,7 @@ function routeDetails(route: string) {
 function App() {
   const [route, setRoute] = useState(routeNow)
   const [revision, setRevision] = useState(0)
-  const [companyId, setCompanyId] = useState(Number(localStorage.getItem('ledgerdesk-company')) || 0)
+  const [companyId, setCompanyId] = useState(() => desktop?.companyId ?? (Number(localStorage.getItem('ledgerdesk-company')) || 0))
   const [yearId, setYearId] = useState<number>()
   const [modal, open] = useState<ModalSpec | null>(null)
   const [mini, setMini] = useState(false)
@@ -86,7 +86,7 @@ function App() {
   const select = (id: number) => {
     setCompanyId(id)
     setYearId(undefined)
-    localStorage.setItem('ledgerdesk-company', String(id))
+    rememberCompany(id)
     if (recordId) navigate(key)
   }
   function quick() {

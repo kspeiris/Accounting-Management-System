@@ -1,5 +1,5 @@
 import { Download, Lock, Plus, Unlock } from 'lucide-react'
-import { api, base, companyPath, iso, shortDate, useApi, type Branch, type Company, type Period, type Year } from './api'
+import { api, base, companyPath, desktop, iso, shortDate, useApi, type Branch, type Company, type Period, type Year } from './api'
 import { ErrorLine, Field, Form, Heading, Status, Table, optional, value, type OpenModal } from './ui'
 
 export type PageProps = { company: Company; year?: Year; revision: number; changed: () => void; open: OpenModal; recordId?: number; notify: (message: string) => void }
@@ -104,8 +104,9 @@ export function Backups() {
     <section className="panel backup-panel"><div className="panel-head"><div><h2>Download backup</h2><p>The snapshot includes all companies in this Ledgerdesk installation.</p></div></div>
       <div className="padded"><a href={base + '/backup'} className="button primary"><Download size={16} /> Download SQLite backup</a></div>
     </section>
-    <section className="panel section-gap"><div className="panel-head"><div><h2>Restore backup</h2><p>Close Ledgerdesk before restoring a database.</p></div></div>
-      <div className="padded restore-details">From the project folder, run <code>powershell -ExecutionPolicy Bypass -File .\Start-Ledgerdesk.ps1 -Restore "C:\path\ledgerdesk-backup.sqlite"</code>.
-        The restore creates a copy of the current database first.</div>
+    <section className="panel section-gap"><div className="panel-head"><div><h2>Restore backup</h2>
+      <p>Ledgerdesk saves a copy of your current database before restoring.</p></div></div>
+      <div className="padded restore-details">{desktop ? <>Choose <strong>File → Restore backup…</strong> in the Ledgerdesk window, then select a SQLite backup.</> :
+        <>Close Ledgerdesk. From the project folder, run <code>powershell -ExecutionPolicy Bypass -File .\Start-Ledgerdesk.ps1 -Restore "C:\path\ledgerdesk-backup.sqlite"</code>.</>}</div>
     </section></>
 }
