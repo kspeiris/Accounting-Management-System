@@ -6,7 +6,8 @@
     "scripts":  {
                     "dev":  "vite",
                     "build":  "tsc --noEmit && vite build",
-                    "test:e2e": "node tests/workflow.mjs"
+                    "test:e2e": "node tests/workflow.mjs",
+                    "test:desktop": "node tests/desktop.mjs"
                 },
     "dependencies":  {
                          "lucide-react":  "0.563.0",
