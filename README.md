@@ -1,20 +1,20 @@
 # Ledgerdesk
 
-Ledgerdesk is a single-user accounting application for Windows. ASP.NET Core serves the React interface on the loopback address. SQLite holds the books, attached documents and audit trail. One operator can manage multiple companies, each with its own accounts, branches, periods and base currency. LKR is the setup default.
+Ledgerdesk is a single-user Windows desktop accounting application. Its own window displays the accounting workspace, and SQLite holds the books, attached documents and audit trail. One operator can manage multiple companies, each with its own accounts, branches, periods and base currency. LKR is the setup default.
 
 ## Start on Windows
 
-Install the .NET 10 SDK and Node.js 22.12 or later. From the project directory, run:
+Open `dist\Ledgerdesk-Desktop\Ledgerdesk.exe` from the published folder. To move or share the app, extract `dist\Ledgerdesk-Windows-x64.zip` and open `Ledgerdesk.exe` inside it. Keep the accompanying files in the same folder. The desktop app uses the Microsoft Edge WebView2 Evergreen Runtime. The self-contained package includes .NET. [Microsoft WebView2 Runtime distribution](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution)
+
+For development, install the .NET 10 SDK and Node.js 22.12 or later, then run this from the project directory.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Start-Ledgerdesk.ps1
 ```
 
-The launcher builds the application and opens it at `http://127.0.0.1:5187/`. Keep the terminal open while using it. Stop it with **Ctrl+C**. Use `-NoBuild` once the release build exists or `-NoBrowser` to open the address yourself. Use `-Port 5190` if the default port is taken.
+The launcher builds and opens the desktop window. Closing the window stops the service. Use `-NoBuild` once the desktop Release build exists. For browser development, `-Web` opens the browser and `-NoBrowser` starts the API only. `-Port` applies to those two modes.
 
-The published copy in this workspace can also be started by opening `dist\Ledgerdesk\AccountingSystem.API.exe`. Keep its accompanying files in the same folder.
-
-The default database is `%LOCALAPPDATA%\Ledgerdesk\ledger.sqlite`. Pass `-DataDirectory "C:\path\to\books"` to use a separate installation. Keep that folder on a local disk. Windows account access controls protect the local database. Every signed-in person using the same Windows account has access to those books.
+The desktop app opens the same default database at `%LOCALAPPDATA%\Ledgerdesk\ledger.sqlite`. Close the old browser version before opening the same books in the desktop app. Pass `-DataDirectory "C:\path\to\books"` to the launcher for a separate data folder. Keep the data folder on a local disk. Windows account access controls protect the local files.
 
 ## Set up the first company
 
@@ -29,9 +29,9 @@ For bank reconciliation, import a UTF-8 CSV with the header `date,reference,desc
 
 ## Back up and restore
 
-Use **Backup & restore** to download a consistent database snapshot. While Ledgerdesk is open, the first maintenance run of each day also creates a snapshot under the data folder’s `Backups` directory. The same maintenance task generates due recurring expenses as drafts. You can generate those drafts manually from **Recurring expenses**.
+Use **Backup & restore** to save a consistent database snapshot. The desktop app opens a Windows **Save As** dialog for backups, attachments and exports. While Ledgerdesk is open, the first maintenance run of each day also creates a snapshot under the data folder’s `Backups` directory. The same maintenance task generates due recurring expenses as drafts.
 
-To restore, close Ledgerdesk and run:
+In the desktop window, select **File → Restore backup…** and choose a SQLite backup. Ledgerdesk stops its service, checks the backup, saves the existing books and reopens the workspace. For a command-line restore, close Ledgerdesk and run the following.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Start-Ledgerdesk.ps1 -NoBuild -Restore "C:\path\to\backup.sqlite"
@@ -53,6 +53,6 @@ npm.cmd run test:e2e
 
 The end-to-end test starts its own local API on port 5192 and stores test data under the ignored `.local` directory. The browser scenario needs a Debug build and the frontend build. Backend integration tests create their own temporary SQLite databases.
 
-Run `deployment/Publish-Ledgerdesk.ps1` from PowerShell to publish to `dist/Ledgerdesk`. The framework-dependent Windows x64 build requires the .NET 10 ASP.NET Core runtime. Add `-SelfContained` to publish with the runtime.
+Run `deployment/Publish-Ledgerdesk.ps1 -SelfContained` from PowerShell to publish Windows x64 to `dist/Ledgerdesk-Desktop` with the .NET runtimes included. The framework-dependent build requires the .NET 10 Desktop and ASP.NET Core runtimes. After publishing, run `npm.cmd run test:desktop` from the web project directory to check the installed WebView2 integration against an isolated SQLite fixture.
 
 See [architecture](docs/architecture.md) and [development progress](DEVELOPMENT_PROGRESS.md).

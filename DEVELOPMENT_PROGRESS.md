@@ -4,7 +4,7 @@
 
 | Area | Working through the application |
 | --- | --- |
-| Local installation | Windows launcher, loopback React interface and API, SQLite migrations, one operator with separate company books |
+| Local installation | Self-contained Windows x64 desktop build, WebView2 in a native window, in-process local API, SQLite migrations and separate company books |
 | Company setup | Company details, currency, branches, default and custom accounts, financial years, period locks and retained-earnings close |
 | Bookkeeping | Balanced manual drafts, editing, approval, posting and reversal. SQLite guards posted journals and audit records. |
 | Sales and purchases | Customers, suppliers, invoices, bills, credit and debit price notes, partial and multi-document allocations, dated aging and contact statements |
@@ -43,6 +43,8 @@ API routes use `/api/v1`. `/health`, `/backup` and `/companies` operate at the i
 Eight xUnit integration tests passed against migrated SQLite databases. Coverage includes posting and reversal, company isolation, locked periods, payment idempotency, credit notes, FIFO, reconciliation, year end, fixed assets, cash flow, recurring drafts, budgets, attachments, exports and backup restore.
 
 The Playwright scenario passed company creation, invoice posting, payment allocation, financial statements, imported bank reconciliation, credit notes, PDF and database downloads, and mobile navigation. The packaged Windows executable started from a different working directory, served its bundled UI and API, applied migrations, and created the daily SQLite snapshot. See the README for test commands.
+
+The desktop smoke test opened the self-contained build in WebView2, verified that the private local API rejects requests without the desktop session, created two companies, and confirmed that the database and selected company persisted after reopening. It also downloaded a SQLite backup and restored both companies into a separate data folder using the packaged executable. Native file dialog inspection remains open because the computer-use approval timed out.
 
 ## Pending and known limitations
 
