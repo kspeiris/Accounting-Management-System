@@ -25,7 +25,8 @@ public sealed partial class BookService
         var method = Clean(input.Method, "Payment method", 50);
         var reference = Optional(input.Reference);
         Check(Enum.IsDefined(input.CashFlow), "Select a valid cash flow classification.");
-        Check(input.Allocations is { Count: >= 1 and <= 250 }, "Allocate this payment to between 1 and 250 documents.");
+        Check(input.Allocations is { Count: >= 1 and <= 250 } && input.Allocations.All(row => row is not null),
+            "Allocate this payment to between 1 and 250 valid documents.");
         Check(input.Allocations.Select(row => row.DocumentId).Distinct().Count() == input.Allocations.Count,
             "A document can appear only once per payment.");
         var allocations = input.Allocations.Select(row => new Allocation
@@ -42,7 +43,6 @@ public sealed partial class BookService
             return previous;
         }
         var contact = await Record<Contact>(company, input.ContactId, ct);
-        Check(contact.Active, "Select an active contact.");
         var cash = await CashAccount(company, input.CashAccountId, ct);
         var customer = contact.Type == ContactType.Customer;
         var control = await Control(company, customer ? AccountRole.Receivable : AccountRole.Payable, ct);

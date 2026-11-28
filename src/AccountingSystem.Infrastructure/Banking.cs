@@ -17,7 +17,8 @@ public sealed partial class BookService
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await CashAccount(company, input.CashAccountId, ct);
-        Check(input.Rows is { Count: >= 1 and <= 5000 }, "Import between 1 and 5000 statement rows.");
+        Check(input.Rows is { Count: >= 1 and <= 5000 } && input.Rows.All(row => row is not null),
+            "Import between 1 and 5000 valid statement rows.");
         var cutoff = await LastBankDate(company, input.CashAccountId, ct);
         var previous = await Scope<StatementLine>(company).Where(row => row.CashAccountId == input.CashAccountId)
             .ToDictionaryAsync(row => row.Reference, StringComparer.Ordinal, ct);

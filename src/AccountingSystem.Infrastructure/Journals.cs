@@ -23,7 +23,8 @@ public sealed partial class BookService
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Company(company, ct);
         await Record<Branch>(company, input.BranchId, ct);
-        Check(input.Lines is { Count: >= 2 and <= 500 }, "Add between 2 and 500 journal lines.");
+        Check(input.Lines is { Count: >= 2 and <= 500 } && input.Lines.All(line => line is not null),
+            "Add between 2 and 500 valid journal lines.");
         Check(input.Lines.All(line => line.Debit >= 0 && line.Credit >= 0), "Debit and credit amounts cannot be negative.");
         Check(Enum.IsDefined(input.CashFlow), "Select a valid cash flow classification.");
         var lines = input.Lines.Select(line => Line(line.AccountId, Amount.Store(line.Debit), Amount.Store(line.Credit), line.Memo)).ToList();
@@ -54,7 +55,8 @@ public sealed partial class BookService
         var journal = await Journal(company, id, ct);
         Check(journal.Source == "Manual", "Use the original workflow for this journal.");
         if (journal.Status == JournalStatus.Posted && post) return journal;
-        Check(journal.Status != JournalStatus.Posted, "Posted journals are immutable.");
+        if (journal.Status == JournalStatus.Approved && !post) return journal;
+        Check(journal.Status is JournalStatus.Draft or JournalStatus.Approved, "Only an open journal draft can be approved or posted.");
         if (post)
         {
             await OpenPeriod(company, journal.Date, ct);
@@ -65,6 +67,23 @@ public sealed partial class BookService
         journal.Status = post ? JournalStatus.Posted : JournalStatus.Approved;
         if (post) journal.PostedAt = DateTime.UtcNow;
         Audit(company, post ? "Posted" : "Approved", nameof(Journal), id, new { journal.Status }, new { Status = status });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return journal;
+    }
+
+    public async Task<Journal> VoidJournal(int company, int id, ReverseInput input, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var journal = await Journal(company, id, ct);
+        Check(journal.Source == "Manual", "Use the original workflow for this journal.");
+        if (journal.Status == JournalStatus.Void) return journal;
+        Check(journal.Status is JournalStatus.Draft or JournalStatus.Approved, "Reverse posted journals to correct them.");
+        var date = ValidDate(input.Date);
+        var reason = Clean(input.Memo, "Void reason", 1000);
+        var before = journal.Status;
+        journal.Status = JournalStatus.Void;
+        Audit(company, "Voided", nameof(Journal), id, new { journal.Status, Date = date, Reason = reason }, new { Status = before });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return journal;
@@ -172,7 +191,8 @@ public sealed partial class BookService
         var periods = await Scope<Period>(company).Where(row => row.FinancialYearId == id).ToListAsync(ct);
         var closingPeriod = periods.Single(row => row.End == year.End);
         Check(!closingPeriod.Locked, "Open the final accounting period before closing the year.");
-        Check(!await Scope<Journal>(company).AnyAsync(row => row.Date >= year.Start && row.Date <= year.End && row.Status != JournalStatus.Posted, ct)
+        Check(!await Scope<Journal>(company).AnyAsync(row => row.Date >= year.Start && row.Date <= year.End &&
+                (row.Status == JournalStatus.Draft || row.Status == JournalStatus.Approved), ct)
             && !await Scope<Document>(company).AnyAsync(row => row.Date >= year.Start && row.Date <= year.End &&
                 (row.Status == DocumentStatus.Draft || row.Status == DocumentStatus.Approved), ct),
             "Resolve unposted journals and documents before closing the year.");
