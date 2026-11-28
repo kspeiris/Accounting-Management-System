@@ -29,6 +29,7 @@ public sealed partial class BookService
     {
         await Company(company, ct);
         DateRange(from, to);
+        if (branch is int branchId) await Record<Branch>(company, branchId, ct);
         var priorEnd = from.AddDays(-1);
         var priorStart = from.AddDays(-(to.DayNumber - from.DayNumber + 1));
         var rows = await Ledger(company, priorStart, to, branch, null).ToListAsync(ct);
@@ -39,19 +40,26 @@ public sealed partial class BookService
         var expenses = Expense(current);
         var pastRevenue = Revenue(prior);
         var pastExpense = Expense(prior);
+        var byMonth = current.GroupBy(row => (row.Date.Year, row.Date.Month))
+            .ToDictionary(group => group.Key, group => group.ToList());
         var months = new List<MonthlyValue>();
         var month = new DateOnly(from.Year, from.Month, 1);
-        while (month <= to && months.Count < 60)
+        while (month <= to)
         {
-            var selected = current.Where(row => row.Date.Year == month.Year && row.Date.Month == month.Month).ToList();
+            var selected = byMonth.GetValueOrDefault((month.Year, month.Month)) ?? [];
             months.Add(new MonthlyValue(month.ToString("yyyy-MM"), Revenue(selected), Expense(selected),
                 selected.Where(row => row.Role == AccountRole.Cash).Sum(row => row.Net)));
             month = month.AddMonths(1);
         }
         var docs = await Outstanding(company, to, branch, null, ct);
-        var breakdown = current.Where(row => row.Type == AccountType.Expense)
-            .GroupBy(row => row.Account).Select(group => new Breakdown(group.Key, group.Sum(row => row.Net)))
-            .Where(row => row.Amount > 0).OrderByDescending(row => row.Amount).Take(8).ToList();
+        var expenseAccounts = current.Where(row => row.Type == AccountType.Expense)
+            .GroupBy(row => new { row.Code, row.Account })
+            .Select(group => new Breakdown($"{group.Key.Code} · {group.Key.Account}", group.Sum(row => row.Net))).ToList();
+        var positive = expenseAccounts.Where(row => row.Amount > 0).OrderByDescending(row => row.Amount).ToList();
+        var breakdown = positive.Take(positive.Count > 8 ? 7 : 8).ToList();
+        if (positive.Count > 8) breakdown.Add(new("Other expense accounts", positive.Skip(7).Sum(row => row.Amount)));
+        var credits = expenseAccounts.Where(row => row.Amount < 0).Sum(row => row.Amount);
+        if (credits < 0) breakdown.Add(new("Net expense credits", credits));
         var activity = current.GroupBy(row => row.JournalId).Select(group =>
         {
             var first = group.First();
@@ -87,6 +95,8 @@ public sealed partial class BookService
             case "tax":
                 return await DocumentReport(company, kind, from, to, branch, account, ct);
             case "inventory":
+                Check(branch is null, "Inventory valuation is company-wide. Use Stock movements for a branch.");
+                return await InventoryReport(company, kind, from, to, null, ct);
             case "stock-movements":
                 return await InventoryReport(company, kind, from, to, branch, ct);
             case "bank-reconciliations":

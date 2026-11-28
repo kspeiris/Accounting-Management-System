@@ -65,8 +65,8 @@ public sealed partial class BookService
             "Choose an end date inside the original effective range.");
         Check(!await (from line in db.DocumentLines
                      join doc in Scope<Document>(company) on line.DocumentId equals doc.Id
-                     where line.TaxCodeId == id && doc.Date > end select line.Id).AnyAsync(ct),
-            "This rate has already been used after the proposed end date.");
+                     where line.TaxCodeId == id && doc.JournalId != null && doc.Date > end select line.Id).AnyAsync(ct),
+            "This rate has already been posted after the proposed end date.");
         var before = tax.EffectiveTo;
         tax.EffectiveTo = end;
         Audit(company, "Ended", nameof(TaxCode), id, new { tax.EffectiveTo }, new { EffectiveTo = before });
@@ -115,7 +115,8 @@ public sealed partial class BookService
         }
         Check(expense == input.CashAccountId.HasValue, "A paid expense requires a cash or bank account.");
         if (input.CashAccountId is int cash) await CashAccount(company, cash, ct);
-        Check(input.Lines is { Count: >= 1 and <= 250 }, "Add between 1 and 250 document lines.");
+        Check(input.Lines is { Count: >= 1 and <= 250 } && input.Lines.All(line => line is not null),
+            "Add between 1 and 250 valid document lines.");
 
         var prefix = input.Type switch { DocumentType.Invoice => "INV", DocumentType.Bill => "BILL", _ => "EXP" };
         var doc = id is int key ? await Document(company, key, ct) : new Document
@@ -260,6 +261,8 @@ public sealed partial class BookService
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var doc = await Document(company, id, ct);
         if (doc.Status == DocumentStatus.Void) return doc;
+        var date = ValidDate(input.Date);
+        var reason = Clean(input.Memo, "Void reason", 1000);
         var status = doc.Status;
         if (doc.Status == DocumentStatus.Posted)
         {
@@ -270,8 +273,8 @@ public sealed partial class BookService
             await ReverseStock(company, original.Id, reversal, ct);
         }
         doc.Status = DocumentStatus.Void;
-        doc.VoidDate = ValidDate(input.Date);
-        Audit(company, "Voided", nameof(Document), id, new { doc.Status, doc.VoidDate }, new { Status = status });
+        doc.VoidDate = date;
+        Audit(company, "Voided", nameof(Document), id, new { doc.Status, doc.VoidDate, Reason = reason }, new { Status = status });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return doc;

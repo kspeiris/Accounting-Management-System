@@ -31,6 +31,7 @@ internal static partial class ApiRoutes
         c.MapGet("/journals/{id:int}", (int companyId, int id, BookService books, CancellationToken ct) => books.Journal(companyId, id, ct));
         c.MapPost("/journals/{id:int}/approve", (int companyId, int id, BookService books, CancellationToken ct) => books.ChangeJournal(companyId, id, false, ct));
         c.MapPost("/journals/{id:int}/post", (int companyId, int id, BookService books, CancellationToken ct) => books.ChangeJournal(companyId, id, true, ct));
+        c.MapPost("/journals/{id:int}/void", (int companyId, int id, ReverseInput input, BookService books, CancellationToken ct) => books.VoidJournal(companyId, id, input, ct));
         c.MapPost("/journals/{id:int}/reverse", (int companyId, int id, ReverseInput input, BookService books, CancellationToken ct) => books.ReverseJournal(companyId, id, input, ct));
 
         c.MapGet("/contacts", (int companyId, BookService books, CancellationToken ct) => books.List<Contact>(companyId, ct));

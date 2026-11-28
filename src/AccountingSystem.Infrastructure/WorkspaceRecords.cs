@@ -105,14 +105,20 @@ public sealed partial class BookService
 
     private async Task<Report> BudgetReport(int company, DateOnly start, DateOnly end, int? accountId, CancellationToken ct)
     {
-        Check(start.Day == 1 && end == MonthEnd(end), "Select whole months to compare monthly budgets.");
+        var firstMonth = new DateOnly(start.Year, start.Month, 1);
         var actual = await Ledger(company, start, end, null, accountId).ToListAsync(ct);
         var amounts = actual.Where(row => row.Source != "Year close" && row.Type is AccountType.Revenue or AccountType.Expense)
             .GroupBy(row => (row.AccountId, Month: new DateOnly(row.Date.Year, row.Date.Month, 1)))
             .ToDictionary(group => group.Key, group => group.Sum(row => row.Type == AccountType.Revenue ? -row.Net : row.Net));
-        var budget = await Scope<Budget>(company).Where(row => row.Month >= start && row.Month <= end && (accountId == null || row.AccountId == accountId))
+        var budget = await Scope<Budget>(company).Where(row => row.Month >= firstMonth && row.Month <= end && (accountId == null || row.AccountId == accountId))
             .AsNoTracking().ToListAsync(ct);
-        var targets = budget.ToDictionary(row => (row.AccountId, row.Month), row => row.Amount);
+        var targets = budget.ToDictionary(row => (row.AccountId, row.Month), row =>
+        {
+            var monthEnd = MonthEnd(row.Month);
+            var first = row.Month < start ? start : row.Month;
+            var last = monthEnd > end ? end : monthEnd;
+            return Prorate(row.Amount, last.DayNumber - first.DayNumber + 1, monthEnd.Day);
+        });
         var accounts = await Scope<Account>(company).AsNoTracking().ToDictionaryAsync(row => row.Id, ct);
         var rows = targets.Keys.Union(amounts.Keys).OrderBy(key => key.Month).ThenBy(key => accounts[key.AccountId].Code)
             .Select(key =>
@@ -134,9 +140,9 @@ public sealed partial class BookService
         Check(account.Active && account.Type == AccountType.Expense && account.Role is AccountRole.General or AccountRole.CostOfSales
             && input.Amount > 0 && input.IntervalMonths is >= 1 and <= 120,
             "Select an active expense account, a positive amount, and an interval of 1 to 120 months.");
-        _ = Amount.Store(input.Amount);
+        Check(Amount.Store(input.Amount) > 0, "The amount must be at least one cent after rounding.");
         if (input.SupplierId is int supplier)
-            Check((await Record<Contact>(company, supplier, ct)).Type == ContactType.Supplier, "Select a supplier.");
+            Check(await Record<Contact>(company, supplier, ct) is { Type: ContactType.Supplier, Active: true }, "Select an active supplier.");
         if (input.TaxCodeId is int tax)
             Check((await Record<TaxCode>(company, tax, ct)).Kind is TaxKind.Vat or TaxKind.Other, "Select a VAT or other invoice tax code.");
         return await Create(new RecurringExpense { CompanyId = company, Name = Clean(input.Name, "Expense name"), NextDate = ValidDate(input.NextDate),

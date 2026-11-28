@@ -27,7 +27,8 @@ public sealed partial class BookService
         var reason = Clean(input.Reason, "Reason", 1000);
         var reference = Optional(input.Reference);
         var date = ValidDate(input.Date);
-        Check(input.Lines is { Count: >= 1 and <= 250 } && input.Lines.Select(row => row.DocumentLineId).Distinct().Count() == input.Lines.Count,
+        Check(input.Lines is { Count: >= 1 and <= 250 } && input.Lines.All(row => row is not null) &&
+            input.Lines.Select(row => row.DocumentLineId).Distinct().Count() == input.Lines.Count,
             "Select each original document line at most once.");
         var amounts = input.Lines.ToDictionary(row => row.DocumentLineId, row => Amount.Store(row.Net));
         Check(amounts.Values.All(amount => amount > 0), "Enter a positive net adjustment for each selected line.");
