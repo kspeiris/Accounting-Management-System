@@ -62,6 +62,12 @@ internal static partial class ApiRoutes
         c.MapGet("/open-items", (int companyId, DateOnly asOf, int? contact, BookService books, CancellationToken ct) => books.OpenItems(companyId, asOf, contact, ct));
         RegisterOperations(c);
 
+        c.MapPost("/seed", async (int companyId, BookService books, BooksDb db, CancellationToken ct) =>
+        {
+            await SeedData.SeedAsync(db, companyId, ct);
+            return Results.Ok(new { message = "Mock data seeded successfully" });
+        });
+
         c.MapGet("/audit", async (int companyId, BookService books, CancellationToken ct) =>
             (await books.List<AuditEvent>(companyId, ct)).OrderByDescending(row => row.Id));
         c.MapGet("/dashboard", (int companyId, DateOnly from, DateOnly to, int? branch, BookService books, CancellationToken ct) =>

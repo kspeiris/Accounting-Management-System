@@ -1,4 +1,4 @@
-import { Download, Lock, Plus, Unlock } from 'lucide-react'
+import { Download, Lock, Plus, Unlock, Database } from 'lucide-react'
 import { api, base, companyPath, desktop, iso, shortDate, useApi, type Branch, type Company, type Period, type Year } from './api'
 import { ErrorLine, Field, Form, Heading, Status, Table, optional, value, type OpenModal } from './ui'
 
@@ -26,9 +26,14 @@ export function showNewCompany(open: OpenModal, changed: () => void, created?: (
     </Form> })
 }
 
-export function Companies({ companies, selectedId, select, open, changed }: { companies: Company[]; selectedId?: number; select: (id: number) => void; open: OpenModal; changed: () => void }) {
+export function Companies({ companies, selectedId, select, open, changed, notify }: { companies: Company[]; selectedId?: number; select: (id: number) => void; open: OpenModal; changed: () => void; notify: (message: string) => void }) {
   return <><Heading title="Companies" description="Manage the company books saved on this computer.">
-    <button className="button primary" onClick={() => showNewCompany(open, changed, company => select(company.id))}><Plus size={17} /> New company</button></Heading>
+    <div className="flex gap-2"><button className="button primary" onClick={() => showNewCompany(open, changed, company => select(company.id))}><Plus size={17} /> New company</button>
+    {selectedId && <button className="button secondary" onClick={async () => {
+      const result = await api(companyPath(selectedId, '/seed'), 'POST');
+      notify('Mock data loaded successfully');
+      changed();
+    }}><Database size={17} /> Load mock data</button>}</div></Heading>
     <section className="panel"><Table headers={['Company', 'Currency', 'Inventory costing', '']} empty={!companies.length}>
       {companies.map(company => <tr key={company.id}><td><strong>{company.name}</strong></td><td>{company.currency}</td>
         <td>{company.inventoryMethod === 'Fifo' ? 'FIFO' : 'Weighted average'}</td><td className="actions">{company.id === selectedId ? <Status value="Current" /> :
