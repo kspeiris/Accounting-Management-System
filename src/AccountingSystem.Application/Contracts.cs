@@ -20,6 +20,7 @@ public sealed record NewContact(ContactType Type, string Name, string? Email, st
     string? TaxNumber, int PaymentTerms = 30, decimal CreditLimit = 0, bool Active = true);
 public sealed record NewTaxCode(string Code, string Name, TaxKind Kind, decimal Rate, DateOnly EffectiveFrom,
     DateOnly? EffectiveTo, int InputAccountId, int OutputAccountId);
+public sealed record EndTaxCodeInput(DateOnly End);
 public sealed record NewProduct(string Sku, string Name, string? Category, string? Barcode, string Unit,
     bool Tracked, decimal SellPrice, decimal BuyPrice);
 public sealed record DocumentInput(DocumentType Type, DateOnly Date, DateOnly DueDate, int BranchId, int? ContactId,

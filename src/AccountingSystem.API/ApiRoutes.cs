@@ -39,7 +39,7 @@ internal static partial class ApiRoutes
         c.MapPut("/contacts/{id:int}", (int companyId, int id, NewContact input, BookService books, CancellationToken ct) => books.SaveContact(companyId, id, input, ct));
         c.MapGet("/tax-codes", (int companyId, BookService books, CancellationToken ct) => books.List<TaxCode>(companyId, ct));
         c.MapPost("/tax-codes", (int companyId, NewTaxCode input, BookService books, CancellationToken ct) => books.AddTaxCode(companyId, input, ct));
-        c.MapPut("/tax-codes/{id:int}/end", (int companyId, int id, DateOnly end, BookService books, CancellationToken ct) => books.EndTaxCode(companyId, id, end, ct));
+        c.MapPut("/tax-codes/{id:int}/end", (int companyId, int id, EndTaxCodeInput input, BookService books, CancellationToken ct) => books.EndTaxCode(companyId, id, input.End, ct));
 
         c.MapGet("/products", (int companyId, BookService books, CancellationToken ct) => books.List<Product>(companyId, ct));
         c.MapPost("/products", (int companyId, NewProduct input, BookService books, CancellationToken ct) => books.AddProduct(companyId, input, ct));
