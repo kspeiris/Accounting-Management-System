@@ -3,7 +3,7 @@ namespace AccountingSystem.Domain;
 public enum AccountType { Asset, Liability, Equity, Revenue, Expense }
 public enum AccountRole { General, Cash, Receivable, Payable, Inventory, CostOfSales, Tax, RetainedEarnings, FixedAsset, AccumulatedDepreciation, DepreciationExpense }
 public enum ContactType { Customer, Supplier }
-public enum JournalStatus { Draft, Approved, Posted }
+public enum JournalStatus { Draft, Approved, Posted, Void }
 public enum DocumentType { Invoice, Bill, Expense }
 public enum DocumentStatus { Draft, Approved, Posted, Void }
 public enum TaxKind { Vat, Sscl, Withholding, IncomeTax, Other }
