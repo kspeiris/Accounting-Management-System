@@ -73,8 +73,9 @@ export function JournalRegister(props: Flow) {
       {row.status === 'Draft' && <button className="button secondary" onClick={() => props.open({
         title: 'Edit journal draft', wide: true, content: close => journalForm(close, row),
       })}>Edit draft</button>}
-      {row.status !== 'Posted' && <>
+      {(row.status === 'Draft' || row.status === 'Approved') && <>
         {row.status === 'Draft' && <ActionDialog page={props} path={`/journals/${row.id}/approve`} title="Approve journal" detail="Mark this journal as reviewed." label="Approve" />}
+        <ActionDialog page={props} path={`/journals/${row.id}/void`} title="Void journal draft" detail="Keep this draft for audit history and exclude it from posting." label="Void draft" dated destructive />
         <ActionDialog page={props} path={`/journals/${row.id}/post`} title="Post journal" detail="The journal will appear in the general ledger and financial reports." label="Post journal" /></>}
       {row.status === 'Posted' && row.source === 'Manual' && <ActionDialog page={props} path={`/journals/${row.id}/reverse`} title="Reverse journal" detail="Create a new entry with the debits and credits swapped." label="Reverse journal" dated destructive />}
     </Heading>
