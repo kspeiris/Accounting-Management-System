@@ -147,7 +147,7 @@ export function TaxCodes({ company, revision, open, changed, notify }: PageProps
           <td>{row.rate}%</td><td>{shortDate(row.effectiveFrom)}</td><td>{row.effectiveTo ? shortDate(row.effectiveTo) : '—'}</td>
           <td className="actions"><button className="button secondary small" onClick={() => open({ title: 'End tax rate', content: close =>
             <Form close={close} label="Save end date" save={async data => {
-              await api(path + '/' + row.id + '/end', 'PUT', value(data, 'end')); changed(); notify('Tax rate updated.')
+              await api(path + '/' + row.id + '/end', 'PUT', { end: value(data, 'end') }); changed(); notify('Tax rate updated.')
             }}><Field label="Effective to"><input type="date" name="end" defaultValue={row.effectiveTo ?? today()} required /></Field></Form> })}><Clock3 size={14} /> End rate</button></td></tr>)}</Table>
     </section></>
 }
