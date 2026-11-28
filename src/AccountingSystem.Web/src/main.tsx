@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Bell, BookOpen, Building2, ChevronDown, ChevronRight, CircleHelp, Database, FileBarChart, FileText, FolderOpen, Landmark, LayoutDashboard, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, ReceiptText, Search, Settings2, ShieldCheck, Wallet, X, type LucideIcon } from 'lucide-react'
+import { Bell, BookOpen, Building2, ChevronDown, ChevronRight, CircleHelp, Database, FileBarChart, FileText, FolderOpen, Landmark, LayoutDashboard, Lock, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, ReceiptText, Search, Settings2, ShieldCheck, UserCheck, Wallet, X, type LucideIcon } from 'lucide-react'
 import { companyPath, desktop, rememberCompany, today, useApi, type Company, type Year } from './api'
 import { Dashboard } from './Dashboard'
+import { Analytics } from './Analytics'
+import { LoginPage } from './LoginPage'
+import { UserSettingsView, isUserAuthenticated, loadUserProfile, setAuthenticated, type UserProfileData } from './UserProfile'
 import { Accounts, AuditLog, Contacts, Products, TaxCodes } from './Lists'
 import { DocumentRegister, JournalRegister, PaymentRegister } from './Registers'
 import { Reports, reportTitles } from './Reports'
@@ -53,10 +56,11 @@ const groups: Group[] = [
   ] },
   { title: 'Workspace', icon: Settings2, children: [
     { key: 'companies', label: 'Companies' }, { key: 'branches', label: 'Branches' }, { key: 'years', label: 'Financial years' },
+    { key: 'user-settings', label: 'User Profile & Security' },
     { key: 'audit', label: 'Audit log' }, { key: 'settings', label: 'Company settings' }, { key: 'backups', label: 'Backup & restore' },
   ] },
 ]
-const routes = [{ key: 'dashboard', label: 'Dashboard' }, ...groups.flatMap(group => group.children)]
+const routes = [{ key: 'dashboard', label: 'Dashboard' }, { key: 'analytics', label: 'Analysis' }, { key: 'user-settings', label: 'User Profile & Security' }, ...groups.flatMap(group => group.children)]
 function routeNow() { return window.location.hash.slice(1) || 'dashboard' }
 function navigate(route: string) { window.location.hash = route }
 function routeDetails(route: string) {
@@ -74,6 +78,8 @@ function App() {
   const [mini, setMini] = useState(false)
   const [mobile, setMobile] = useState(false)
   const [toast, notify] = useState('')
+  const [authenticated, setAuth] = useState(isUserAuthenticated)
+  const [userProfile, setUserProfile] = useState<UserProfileData>(loadUserProfile)
   const companies = useApi<Company[]>('/companies', revision)
   const company = companies.data?.find(item => item.id === companyId) ?? companies.data?.[0] ?? null
   const years = useApi<Year[]>(company ? companyPath(company.id, '/years') : null, revision)
@@ -122,6 +128,15 @@ function App() {
   const companyList = companies.data ?? []
   const page: PageProps | null = company ? { company, year, revision, open, changed, notify, recordId } : null
   const newRecord = route.endsWith('/new')
+
+  if (!authenticated) {
+    return <LoginPage onLoginSuccess={() => setAuth(true)} />
+  }
+
+  const logout = () => {
+    setAuthenticated(false)
+    setAuth(false)
+  }
   return <div className={mini ? 'app shell-mini' : 'app'}>
     <Sidebar mini={mini} mobile={mobile} active={key} collapse={() => setMini(!mini)} close={() => setMobile(false)} />
     {mobile && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobile(false)} />}
@@ -140,17 +155,24 @@ function App() {
             {years.data?.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select><ChevronDown size={13} /></label>}
           <button className="quiet icon-button bell" aria-label="Notifications" onClick={() => open({ title: 'Notifications', content: close =>
             company ? <Notifications company={company} revision={revision} close={close} /> : <Empty title="No notifications" detail="Set up a company to receive accounting alerts." /> })}><Bell size={19} /></button>
-          <button className="avatar" aria-label="Workspace options" onClick={() => open({ title: 'Local workspace', content: close =>
-            <div className="quick-list"><button onClick={() => { close(); navigate('companies') }}><Building2 size={18} /> <strong>Companies</strong><ChevronRight size={16} /></button>
-              <button onClick={() => { close(); navigate('backups') }}><Database size={18} /> <strong>Backup & restore</strong><ChevronRight size={16} /></button></div> })}>L</button>
+          <button className="avatar topbar-user-avatar" aria-label="User profile & workspace options" onClick={() => open({ title: `${userProfile.name}`, detail: userProfile.title, content: close =>
+            <div className="quick-list">
+              <button onClick={() => { close(); navigate('user-settings') }}><UserCheck size={18} /> <strong>User Profile & Theme</strong><ChevronRight size={16} /></button>
+              <button onClick={() => { close(); navigate('companies') }}><Building2 size={18} /> <strong>Companies</strong><ChevronRight size={16} /></button>
+              <button onClick={() => { close(); navigate('backups') }}><Database size={18} /> <strong>Backup & restore</strong><ChevronRight size={16} /></button>
+              <button className="text-red-button" onClick={() => { close(); logout() }}><LogOut size={18} /> <strong>Lock Workspace</strong><ChevronRight size={16} /></button>
+            </div> })}>
+            {userProfile.avatar ? <img src={userProfile.avatar} alt="Profile" className="topbar-avatar-img" /> : (userProfile.name?.[0] || 'L')}
+          </button>
         </div>
       </header>
       <main className="main">
         <ErrorLine error={companies.error || years.error} />
         {companies.loading ? <div className="loading">Opening Ledgerdesk…</div> :
           key === 'dashboard' || !current ? <Dashboard key={company?.id ?? 0} company={company} year={year} revision={revision} open={open} changed={changed} quick={quick} /> :
-          key === 'companies' ? <Companies companies={companyList} selectedId={company?.id} select={select} open={open} changed={changed} /> :
+          key === 'companies' ? <Companies companies={companyList} selectedId={company?.id} select={select} open={open} changed={changed} notify={notify} /> :
           key === 'backups' ? <Backups /> :
+          key === 'user-settings' ? <UserSettingsView notify={notify} onProfileUpdated={setUserProfile} /> :
           !page ? <><Heading title={current.label} description="Choose the company whose records you want to open." />
             <section className="panel"><Empty title="Create a company to get started"><button className="button primary small" onClick={() => showNewCompany(open, changed)}><Plus size={16} /> Create company</button></Empty></section></> :
           <CompanyPage key={`${company?.id}-${year?.id}-${key}`} page={page} route={key} newRecord={newRecord} />}
@@ -187,6 +209,7 @@ function CompanyPage({ route, page, newRecord }: { route: string; page: PageProp
     case 'settings': return <Settings {...page} />
     case 'branches': return <Branches {...page} />
     case 'years': return <FinancialYears {...page} />
+    case 'analytics': return <Analytics {...page} />
     default: return null
   }
 }
@@ -202,6 +225,7 @@ function Sidebar({ mini, mobile, active, collapse, close }: { mini: boolean; mob
       <button className="quiet icon-button mobile-toggle" aria-label="Close navigation" onClick={close}><X size={20} /></button></div>
     <nav className="side-nav"><div className="nav-caption">Workspace</div>
       <a href="#dashboard" className={active === 'dashboard' ? 'side-item active' : 'side-item'} title="Dashboard" aria-current={active === 'dashboard' ? 'page' : undefined}><LayoutDashboard size={19} /><span>Dashboard</span></a>
+      <a href="#analytics" className={active === 'analytics' ? 'side-item active' : 'side-item'} title="Financial Analysis" aria-current={active === 'analytics' ? 'page' : undefined}><FileBarChart size={19} /><span>Analysis</span></a>
       <div className="nav-caption sections-caption">Modules</div>
       {groups.map(({ title, icon: Icon, children }) => {
         const isOpen = expanded.includes(title) || activeGroup === title
